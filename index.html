@@ -59,7 +59,7 @@ button {
     touch-action: manipulation;
 }
 
-button:focus-visible {
+button:focus-visible, a:focus-visible {
     outline: 3px solid #fff;
     outline-offset: 3px;
 }
@@ -151,7 +151,9 @@ h1, h2, .btn, .tag strong {
 
 .btn {
     position: relative;
-    display: block;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     width: 100%;
     min-height: 56px;
     padding: 10px 16px;
@@ -159,6 +161,7 @@ h1, h2, .btn, .tag strong {
     font-size: 22px;
     line-height: 1.1;
     letter-spacing: 0.04em;
+    text-decoration: none;
     transition: transform 0.08s;
 }
 
@@ -1168,6 +1171,20 @@ const CaseView = {
     },
 };
 
+/* Адрес кнопки на открытке: чат в Telegram, где сообщение уже вписано. */
+const Telegram = {
+    /* page: страница человека на t.me, agent: строка браузера. */
+    link(page, text, agent) {
+        const query = `text=${encodeURIComponent(text)}`;
+        const site = `${page}?${query}`;
+        // Встроенные браузеры других приложений (wv) адрес intent:// могут не понять.
+        if (!/Android/.test(agent) || /; wv\)/.test(agent)) return site;
+        // Приложение открывается сразу, без страницы t.me. Она остаётся на случай, если Telegram не установлен.
+        const name = page.split('/').pop();
+        return `intent://resolve?domain=${name}&${query}#Intent;scheme=tg;S.browser_fallback_url=${encodeURIComponent(site)};end`;
+    },
+};
+
 /* Три экрана: обложка, кейс, открытка. */
 const App = (() => {
     const $ = (id) => document.getElementById(id);
@@ -1340,6 +1357,7 @@ const App = (() => {
         const manual = () => {
             const area = document.createElement('textarea');
             area.value = text;
+            area.readOnly = true;
             area.style.cssText = 'position:fixed;top:0;opacity:0';
             document.body.appendChild(area);
             area.select();
@@ -1348,7 +1366,7 @@ const App = (() => {
             area.remove();
             return done;
         };
-        const report = (done) => toast(done ? 'Пароль скопирован' : 'Не скопировалось. Сделай скриншот');
+        const report = (done) => { if (done) toast('Пароль скопирован на всякий случай'); };
         if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(text).then(() => report(true), () => report(manual()));
         } else {
@@ -1356,16 +1374,14 @@ const App = (() => {
         }
     }
 
+    /* Кнопка сама ведёт в чат. Копия в буфере нужна, если Telegram откроет его без текста. */
     function send() {
-        const text = `Кейс открыт. Пароль: ${$('code').textContent}`;
         Sound.click();
-        if (!navigator.share) {
-            copy(text);
-            return;
-        }
-        navigator.share({ text }).catch((err) => {
-            if (!err || err.name !== 'AbortError') copy(text);
-        });
+        copy(message());
+    }
+
+    function message() {
+        return `Кейс открыт. Пароль: ${$('code').textContent}`;
     }
 
     /* Звук */
@@ -1388,6 +1404,7 @@ const App = (() => {
         CaseView.fill($('track'));
         $('open').addEventListener('click', openCase);
         inspect($('postcard'));
+        $('send').href = Telegram.link($('send').href, message(), navigator.userAgent);
         $('send').addEventListener('click', send);
         $('again').addEventListener('click', again);
         $('listen').addEventListener('click', () => {
@@ -1452,7 +1469,7 @@ const App = (() => {
                 </div>
             </article>
         </div>
-        <button id="send" class="btn gold" type="button">Отправить пароль</button>
+        <a id="send" class="btn gold" href="https://t.me/ISBN1939">Отправить в Telegram</a>
         <div class="links"><button id="listen" type="button">Послушать Майора</button><button id="again" type="button">Открыть ещё раз</button></div>
         <div class="slot"></div>
     </section>
